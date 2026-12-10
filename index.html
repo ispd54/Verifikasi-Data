@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cek Data Murid</title>
+<style>
+:root{--bg:#eef3f7;--card:#fff;--ink:#12263a;--mut:#5b6b7b;--line:#d3dde6;--pri:#0f5c8c;--pri-t:#fff;--ok:#16794c;--err:#b3261e;--lock:#f1f4f7}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1822;--card:#16232f;--ink:#e6eef5;--mut:#94a6b6;--line:#2c3e4e;--pri:#5eb3e4;--pri-t:#08202f;--ok:#4cc38a;--err:#ff8a80;--lock:#1b2b38}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 64px}
+h1{font-size:1.5rem;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 20px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+label{display:block;font-weight:600;font-size:.88rem;margin:0 0 4px}
+input,select{width:100%;padding:10px 12px;font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--pri);outline-offset:1px}
+input[readonly]{background:var(--lock);color:var(--mut)}
+.f{margin-bottom:14px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+@media(max-width:560px){.grid{grid-template-columns:1fr}}
+fieldset{border:0;border-top:1px solid var(--line);margin:18px 0 0;padding:14px 0 0}
+legend{font-weight:700;padding-right:8px;color:var(--pri)}
+button{font:inherit;font-weight:600;padding:11px 18px;border-radius:6px;border:1px solid var(--pri);cursor:pointer}
+.p{background:var(--pri);color:var(--pri-t)}
+.s{background:transparent;color:var(--pri)}
+button:disabled{opacity:.55;cursor:wait}
+.bar{display:flex;gap:10px;flex-wrap:wrap;margin-top:20px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.msg{margin-top:14px;padding:10px 12px;border-radius:6px;font-weight:600;display:none}
+.msg.ok{display:block;color:var(--ok);border:1px solid var(--ok)}
+.msg.err{display:block;color:var(--err);border:1px solid var(--err)}
+.badge{font-size:.82rem;color:var(--mut)}
+.hint{font-size:.85rem;color:var(--mut);margin:0 0 14px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+  <h1>Cek Data Murid</h1>
+  <p class="sub">Periksa data anak Anda. Jika ada yang salah, perbaiki langsung di sini.</p>
+
+  <section class="card" id="login">
+    <div class="f"><label for="nis">NIS</label><input id="nis" inputmode="numeric" autocomplete="off"></div>
+    <div class="f"><label for="nisn">NISN</label><input id="nisn" inputmode="numeric" autocomplete="off"></div>
+    <button class="p" id="btnMasuk">Masuk</button>
+    <div class="msg" id="msgLogin" role="alert"></div>
+  </section>
+
+  <section class="card" id="form" hidden>
+    <div class="top"><strong id="judul"></strong><span class="badge" id="status"></span></div>
+    <p class="hint">Kolom abu-abu (No., NIS, NISN) tidak dapat diubah. Hubungi sekolah jika ada kesalahan.</p>
+    <div id="isi"></div>
+    <div class="bar">
+      <button class="p" id="btnSimpan">Simpan perubahan</button>
+      <button class="s" id="btnBenar">Data sudah benar</button>
+      <button class="s" id="btnKeluar">Keluar</button>
+    </div>
+    <div class="msg" id="msgForm" role="alert"></div>
+  </section>
+</main>
+
+<script>
+// ====== GANTI dengan URL Web App dari Google Apps Script (berakhiran /exec) ======
+const API_URL = 'https://script.google.com/macros/s/AKfycbzmptBqP2l6oxwaxi_V_JGeOHjaTewklipi-Uq9ZvQQyyjODkWmGyHtJGnkYn3AjJQ/exec';
+// =================================================================================
+
+const GRUP = [
+  ['Identitas murid', [
+    ['No.', 'No.', 'text', 1], ['NIS', 'NIS', 'text', 1], ['NISN', 'NISN', 'text', 1],
+    ['Nama', 'Nama lengkap'], ['Panggilan', 'Nama panggilan'],
+    ['Tempat / Tanggal Lahir', 'Tempat / tanggal lahir', 'text', 0, 'Contoh: GIANYAR,07-02-2015'],
+    ['Jenis Kelamin', 'Jenis kelamin', ['LAKI-LAKI', 'PEREMPUAN']],
+    ['Agama', 'Agama', ['Islam', 'Kristen', 'Katolik', 'Hindu', 'Buddha', 'Konghucu']],
+    ['Pendidikan Sebelumnya', 'Pendidikan sebelumnya']]],
+  ['Orang tua', [
+    ['Nama Ayah', 'Nama ayah'], ['Nama Ibu', 'Nama ibu'],
+    ['Pekerjaan Ayah', 'Pekerjaan ayah'], ['Pekerjaan Ibu', 'Pekerjaan ibu']]],
+  ['Alamat murid', [
+    ['Alamat Jalan', 'Alamat jalan'], ['Kelurahan/Desa', 'Kelurahan / desa'], ['Kecamatan', 'Kecamatan'],
+    ['Kabupaten/Kota', 'Kabupaten / kota'], ['Provinsi', 'Provinsi']]]
+];
+
+const $ = id => document.getElementById(id);
+let sesi = null;
+
+function pesan(el, teks, ok) { el.textContent = teks; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+
+async function panggil(body) {
+  // text/plain menghindari preflight CORS pada Apps Script
+  const r = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
+  return r.json();
+}
+
+function bangunForm(d) {
+  const isi = $('isi'); isi.innerHTML = '';
+  GRUP.forEach(([nama, kolom]) => {
+    const fs = document.createElement('fieldset');
+    fs.innerHTML = '<legend>' + nama + '</legend><div class="grid"></div>';
+    const g = fs.lastChild;
+    kolom.forEach(([key, label, tipe, kunci, ph]) => {
+      const f = document.createElement('div'); f.className = 'f';
+      const id = 'k_' + key.replace(/\W/g, '');
+      const lb = document.createElement('label'); lb.htmlFor = id; lb.textContent = label;
+      let el;
+      if (Array.isArray(tipe)) {
+        el = document.createElement('select');
+        const opsi = tipe.slice(); if (d[key] && !opsi.includes(d[key])) opsi.unshift(d[key]);
+        el.innerHTML = '<option value="">Pilih…</option>';
+        opsi.forEach(o => { const op = document.createElement('option'); op.value = o; op.textContent = o; el.appendChild(op); });
+      } else { el = document.createElement('input'); if (ph) el.placeholder = ph; }
+      el.id = id; el.dataset.key = key; el.value = d[key] || '';
+      if (kunci) el.readOnly = true;
+      f.append(lb, el); g.appendChild(f);
+    });
+    isi.appendChild(fs);
+  });
+  $('judul').textContent = d['Nama'];
+  $('status').textContent = 'Status: ' + d['Status'];
+}
+
+function ambilForm() {
+  const o = {};
+  document.querySelectorAll('#isi [data-key]').forEach(el => { if (!el.readOnly) o[el.dataset.key] = el.value; });
+  return o;
+}
+
+async function aksi(btn, msgEl, body, sukses) {
+  btn.disabled = true; msgEl.className = 'msg';
+  try {
+    const r = await panggil(body);
+    if (!r.ok) pesan(msgEl, r.pesan, false); else sukses(r);
+  } catch (e) { pesan(msgEl, 'Tidak bisa terhubung ke server. Periksa internet Anda lalu coba lagi.', false); }
+  btn.disabled = false;
+}
+
+$('btnMasuk').onclick = () => {
+  const nis = $('nis').value.trim(), nisn = $('nisn').value.trim();
+  if (!nis || !nisn) return pesan($('msgLogin'), 'Isi NIS dan NISN terlebih dahulu.', false);
+  aksi($('btnMasuk'), $('msgLogin'), { aksi: 'login', nis, nisn }, r => {
+    sesi = { nis, nisn }; bangunForm(r.data);
+    $('login').hidden = true; $('form').hidden = false; $('msgForm').className = 'msg';
+  });
+};
+$('btnSimpan').onclick = () => aksi($('btnSimpan'), $('msgForm'), { aksi: 'simpan', ...sesi, data: ambilForm() }, r => {
+  pesan($('msgForm'), r.pesan, true); $('status').textContent = 'Status: Diperbarui orang tua';
+});
+$('btnBenar').onclick = () => aksi($('btnBenar'), $('msgForm'), { aksi: 'konfirmasi', ...sesi }, r => {
+  pesan($('msgForm'), r.pesan, true); $('status').textContent = 'Status: Dikonfirmasi benar';
+});
+$('btnKeluar').onclick = () => {
+  sesi = null; $('isi').innerHTML = ''; $('nis').value = ''; $('nisn').value = '';
+  $('form').hidden = true; $('login').hidden = false; $('msgLogin').className = 'msg';
+};
+[$('nis'), $('nisn')].forEach(e => e.addEventListener('keydown', k => { if (k.key === 'Enter') $('btnMasuk').click(); }));
+</script>
+</body>
+</html>
